@@ -1,0 +1,16 @@
+{
+  "name": "Heavy Bag Blitz",
+  "short_name": "Bag Blitz",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#090b10",
+  "theme_color": "#090b10",
+  "icons": [
+    {
+      "src": "https://placehold.co/512x512/e11d48/ffffff.png?text=HBB",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

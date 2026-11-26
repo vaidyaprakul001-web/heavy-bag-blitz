@@ -1,0 +1,1605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#090b10">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>Heavy Bag Blitz</title>
+<link rel="manifest" href="manifest.json">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --safe-top: env(safe-area-inset-top, 0px);
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            touch-action: manipulation;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            background-color: #090b10;
+            color: #f8fafc;
+            font-family: 'Inter', sans-serif;
+            overscroll-behavior: none;
+        }
+
+        .font-arcade {
+            font-family: 'Chakra Petch', sans-serif;
+        }
+
+        /* Custom Arcade Button Styling */
+        .strike-pad {
+            position: relative;
+            transition: transform 0.06s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.06s ease;
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+        }
+
+        .strike-pad:active, .strike-pad.pressed {
+            transform: translateY(4px) scale(0.96);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+            filter: brightness(1.3);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #f43f5e 0%, #e11d48 100%);
+            box-shadow: 0 5px 0 #881337, 0 10px 20px rgba(225, 29, 72, 0.35);
+            transition: all 0.1s ease;
+        }
+
+        .btn-primary:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #881337, 0 4px 10px rgba(225, 29, 72, 0.25);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+            border: 1px solid #334155;
+            box-shadow: 0 4px 0 #020617;
+            transition: all 0.1s ease;
+        }
+
+        .btn-secondary:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #020617;
+        }
+
+        /* Overdrive Pulse Effect */
+        @keyframes overdriveBorder {
+            0%, 100% { box-shadow: inset 0 0 25px rgba(245, 158, 11, 0.45); }
+            50% { box-shadow: inset 0 0 55px rgba(239, 68, 68, 0.75); }
+        }
+
+        .overdrive-active {
+            animation: overdriveBorder 0.6s infinite ease-in-out;
+        }
+
+        /* Custom scrollbar inside modals only */
+        .modal-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .modal-scroll::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+        }
+        .modal-scroll::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center bg-slate-950">
+
+    <!-- Mobile App Container (Constrained nicely on Desktop, Fullscreen on Mobile) -->
+    <div id="app-shell" class="relative w-full max-w-md h-full flex flex-col justify-between bg-[#0b0e14] overflow-hidden shadow-2xl border-x border-slate-800/60">
+
+        <!-- TOP HUD BAR -->
+        <header id="hud-header" class="relative z-20 flex items-center justify-between px-3 pt-2.5 pb-1.5 bg-gradient-to-b from-slate-950/95 to-transparent" style="padding-top: calc(0.6rem + var(--safe-top));">
+            <!-- Score & Round -->
+            <div class="flex flex-col">
+                <div class="flex items-center gap-1.5">
+                    <span id="round-badge" class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-rose-500/20 text-rose-400 border border-rose-500/30 font-arcade">RND 1</span>
+                    <span id="multiplier-badge" class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-arcade">1.0x</span>
+                </div>
+                <div id="hud-score" class="text-2xl font-extrabold tracking-tight text-white font-arcade leading-none mt-1">0</div>
+            </div>
+
+            <!-- Stamina / Health Bar + Overdrive Meter -->
+            <div class="flex flex-col items-center w-36">
+                <div class="w-full flex justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5">
+                    <span>GUARD</span>
+                    <span id="overdrive-label" class="text-amber-400">FURY 0%</span>
+                </div>
+                <!-- Health Bar -->
+                <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden p-0.5 border border-slate-700">
+                    <div id="hp-bar" class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-150" style="width: 100%;"></div>
+                </div>
+                <!-- Overdrive Fury Bar -->
+                <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden mt-1 border border-slate-800">
+                    <div id="fury-bar" class="h-full bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 rounded-full transition-all duration-100" style="width: 0%;"></div>
+                </div>
+            </div>
+
+            <!-- Sound & Pause Buttons -->
+            <div class="flex items-center gap-1.5">
+                <button id="btn-mute" aria-label="Toggle Sound" class="w-9 h-9 rounded-xl bg-slate-800/90 border border-slate-700/80 flex items-center justify-center text-slate-200 active:scale-95">
+                    <svg id="icon-sound-on" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/></svg>
+                    <svg id="icon-sound-off" class="w-4 h-4 hidden text-rose-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/></svg>
+                </button>
+                <button id="btn-pause" aria-label="Pause Game" class="w-9 h-9 rounded-xl bg-slate-800/90 border border-slate-700/80 flex items-center justify-center text-slate-200 active:scale-95">
+                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- MAIN INTERACTIVE ARENA CANVAS -->
+        <main id="canvas-wrapper" class="relative flex-1 w-full overflow-hidden">
+            <canvas id="game-canvas" class="block w-full h-full"></canvas>
+
+            <!-- Combo Counter Floating Overlay -->
+            <div id="combo-overlay" class="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 flex flex-col items-center opacity-0 transition-opacity duration-150">
+                <span id="combo-count" class="text-4xl font-black italic font-arcade text-transparent bg-clip-text bg-gradient-to-b from-white to-amber-300 drop-shadow-[0_2px_10px_rgba(245,158,11,0.6)]">0</span>
+                <span class="text-[10px] font-extrabold tracking-[0.25em] uppercase text-amber-400 -mt-1">HIT COMBO</span>
+            </div>
+
+            <!-- Overdrive Banner -->
+            <div id="overdrive-banner" class="pointer-events-none hidden absolute top-16 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-gradient-to-r from-amber-500 to-rose-600 text-white text-[11px] font-black tracking-widest uppercase shadow-lg animate-bounce font-arcade">
+                🔥 OVERDRIVE FURY 2X! 🔥
+            </div>
+        </main>
+
+        <!-- ERGONOMIC MOBILE COMBAT TOUCH PAD DECK -->
+        <section id="control-deck" class="relative z-20 px-3 pt-2 pb-3 bg-gradient-to-t from-slate-950 via-slate-900/95 to-slate-900/80 border-t border-slate-800/80" style="padding-bottom: calc(0.75rem + var(--safe-bottom));">
+            <!-- Top Row: Left Hook | Guard/Slip | Right Hook -->
+            <div class="grid grid-cols-3 gap-2 mb-2">
+                <button data-move="HOOK" class="strike-pad h-14 rounded-2xl bg-gradient-to-b from-purple-500 to-purple-700 border border-purple-400/40 flex flex-col items-center justify-center text-white">
+                    <span class="text-xs font-black tracking-wider font-arcade">HOOK</span>
+                    <span class="text-[9px] font-semibold text-purple-200 opacity-85">POWER • [A]</span>
+                </button>
+
+                <button data-move="GUARD" class="strike-pad h-14 rounded-2xl bg-gradient-to-b from-cyan-500 to-sky-700 border border-cyan-300/40 flex flex-col items-center justify-center text-white">
+                    <span class="text-xs font-black tracking-wider font-arcade">SLIP / GUARD</span>
+                    <span class="text-[9px] font-semibold text-cyan-100 opacity-85">DODGE • [S]</span>
+                </button>
+
+                <button data-move="UPPERCUT" class="strike-pad h-14 rounded-2xl bg-gradient-to-b from-amber-500 to-orange-600 border border-amber-300/40 flex flex-col items-center justify-center text-white">
+                    <span class="text-xs font-black tracking-wider font-arcade">UPPERCUT</span>
+                    <span class="text-[9px] font-semibold text-amber-100 opacity-85">LAUNCH • [D]</span>
+                </button>
+            </div>
+
+            <!-- Bottom Row (Primary Thumbs): JAB | CROSS | KICK -->
+            <div class="grid grid-cols-3 gap-2">
+                <button data-move="JAB" class="strike-pad h-16 rounded-2xl bg-gradient-to-b from-emerald-500 to-emerald-700 border border-emerald-300/40 flex flex-col items-center justify-center text-white">
+                    <span class="text-sm font-black tracking-wider font-arcade">JAB</span>
+                    <span class="text-[9px] font-semibold text-emerald-100 opacity-85">FAST • [J]</span>
+                </button>
+
+                <button data-move="CROSS" class="strike-pad h-16 rounded-2xl bg-gradient-to-b from-rose-500 to-rose-700 border border-rose-300/40 flex flex-col items-center justify-center text-white">
+                    <span class="text-sm font-black tracking-wider font-arcade">CROSS</span>
+                    <span class="text-[9px] font-semibold text-rose-100 opacity-85">STRAIGHT • [K]</span>
+                </button>
+
+                <button data-move="KICK" class="strike-pad h-16 rounded-2xl bg-gradient-to-b from-indigo-500 to-blue-700 border border-indigo-300/40 flex flex-col items-center justify-center text-white">
+                    <span class="text-sm font-black tracking-wider font-arcade">ROUNDHOUSE</span>
+                    <span class="text-[9px] font-semibold text-indigo-100 opacity-85">HEAVY • [L]</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- START SCREEN OVERLAY                                      -->
+        <!-- ========================================================= -->
+        <div id="screen-start" class="absolute inset-0 z-30 flex flex-col justify-between p-5 bg-slate-950/92 backdrop-blur-md">
+            <!-- Top Stats & Play Store Guide Button -->
+            <div class="flex items-center justify-between pt-2">
+                <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900 border border-slate-800">
+                    <span class="text-amber-400 text-sm">🪙</span>
+                    <span id="menu-coins" class="text-xs font-extrabold text-amber-300 font-arcade">0</span>
+                </div>
+                <button id="btn-open-guide" class="px-3 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold flex items-center gap-1.5 active:scale-95">
+                    <span>▶</span> Play Store Export Guide
+                </button>
+            </div>
+
+            <!-- Hero Title & Bag Preview -->
+            <div class="flex flex-col items-center text-center my-auto">
+                <div class="px-3 py-1 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-400 text-[10px] font-bold tracking-[0.2em] uppercase mb-3">
+                    ARCADE REFLEX BOXING
+                </div>
+                <h1 class="text-5xl font-black italic tracking-tight uppercase font-arcade leading-none text-white drop-shadow-[0_4px_20px_rgba(244,63,94,0.45)]">
+                    HEAVY BAG<br><span class="text-transparent bg-clip-text bg-gradient-to-r from-rose-500 via-amber-400 to-rose-500">BLITZ</span>
+                </h1>
+                <p class="text-xs text-slate-400 max-w-xs mt-3 leading-relaxed">
+                    Strike in sync as prompts hit the impact ring. Chain combos, dodge counter-swings, and unleash Overdrive Fury!
+                </p>
+
+                <!-- Career Stats Card -->
+                <div class="grid grid-cols-3 gap-2 w-full mt-5 p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
+                    <div class="flex flex-col items-center">
+                        <span class="text-[10px] text-slate-400 uppercase font-semibold">Best Score</span>
+                        <span id="stat-highscore" class="text-base font-extrabold text-white font-arcade mt-0.5">0</span>
+                    </div>
+                    <div class="flex flex-col items-center border-x border-slate-800">
+                        <span class="text-[10px] text-slate-400 uppercase font-semibold">Max Combo</span>
+                        <span id="stat-maxcombo" class="text-base font-extrabold text-amber-400 font-arcade mt-0.5">0</span>
+                    </div>
+                    <div class="flex flex-col items-center">
+                        <span class="text-[10px] text-slate-400 uppercase font-semibold">Total Hits</span>
+                        <span id="stat-totalhits" class="text-base font-extrabold text-emerald-400 font-arcade mt-0.5">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Primary Actions -->
+            <div class="flex flex-col gap-2.5 pb-2">
+                <button id="btn-start-game" class="btn-primary w-full py-4 rounded-2xl text-white font-black text-lg tracking-wider uppercase font-arcade">
+                    STEP INTO THE RING
+                </button>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button id="btn-open-gym" class="btn-secondary py-3 rounded-xl text-slate-200 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5">
+                        <span>🥊</span> Gym Locker
+                    </button>
+                    <button id="btn-open-howto" class="btn-secondary py-3 rounded-xl text-slate-200 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5">
+                        <span>⚡</span> Move List
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- PAUSE MODAL                                               -->
+        <!-- ========================================================= -->
+        <div id="screen-pause" class="hidden absolute inset-0 z-40 flex flex-col items-center justify-center p-6 bg-slate-950/88 backdrop-blur-md">
+            <h2 class="text-3xl font-black italic font-arcade text-white uppercase tracking-wide mb-1">ROUND PAUSED</h2>
+            <p class="text-xs text-slate-400 mb-6">Catch your breath, champ.</p>
+            <div class="w-full max-w-xs flex flex-col gap-3">
+                <button id="btn-resume" class="btn-primary w-full py-3.5 rounded-xl font-black text-sm uppercase tracking-wider font-arcade">RESUME FIGHT</button>
+                <button id="btn-restart-pause" class="btn-secondary w-full py-3.5 rounded-xl font-bold text-xs uppercase tracking-wider text-slate-200">RESTART ROUND</button>
+                <button id="btn-quit-menu" class="btn-secondary w-full py-3.5 rounded-xl font-bold text-xs uppercase tracking-wider text-rose-400">QUIT TO LOBBY</button>
+            </div>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- GAME OVER SUMMARY SCREEN                                  -->
+        <!-- ========================================================= -->
+        <div id="screen-gameover" class="hidden absolute inset-0 z-40 flex flex-col justify-between p-6 bg-slate-950/94 backdrop-blur-md">
+            <div class="text-center pt-4">
+                <span id="new-record-badge" class="hidden inline-block px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400 text-amber-300 text-[10px] font-black uppercase tracking-widest mb-2 animate-pulse">
+                    🏆 NEW HIGH SCORE!
+                </span>
+                <h2 class="text-4xl font-black italic font-arcade text-rose-500 uppercase">BELL RUNG!</h2>
+                <p id="gameover-subtitle" class="text-xs text-slate-400 mt-1">Your guard broke under heavy pressure.</p>
+            </div>
+
+            <div class="w-full bg-slate-900/95 border border-slate-800 rounded-3xl p-5 my-auto space-y-4">
+                <div class="text-center border-b border-slate-800 pb-4">
+                    <span class="text-[11px] font-bold uppercase tracking-widest text-slate-400">FINAL SCORE</span>
+                    <div id="end-score" class="text-5xl font-black font-arcade text-white mt-1">0</div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 text-center">
+                    <div class="p-3 rounded-2xl bg-slate-950/70 border border-slate-800/80">
+                        <span class="text-[10px] text-slate-400 uppercase font-bold">Best Combo</span>
+                        <div id="end-combo" class="text-xl font-extrabold text-amber-400 font-arcade">0</div>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-slate-950/70 border border-slate-800/80">
+                        <span class="text-[10px] text-slate-400 uppercase font-bold">Round Reached</span>
+                        <div id="end-round" class="text-xl font-extrabold text-cyan-400 font-arcade">1</div>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-slate-950/70 border border-slate-800/80">
+                        <span class="text-[10px] text-slate-400 uppercase font-bold">Accuracy</span>
+                        <div id="end-accuracy" class="text-xl font-extrabold text-emerald-400 font-arcade">0%</div>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-slate-950/70 border border-slate-800/80">
+                        <span class="text-[10px] text-slate-400 uppercase font-bold">Coins Earned</span>
+                        <div id="end-coins" class="text-xl font-extrabold text-amber-300 font-arcade">+0 🪙</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-2.5 pb-2">
+                <button id="btn-play-again" class="btn-primary w-full py-4 rounded-2xl font-black text-base uppercase tracking-wider font-arcade">
+                    REMATCH NOW
+                </button>
+                <button id="btn-gameover-home" class="btn-secondary w-full py-3 rounded-xl font-bold text-xs uppercase tracking-wider text-slate-300">
+                    RETURN TO LOBBY
+                </button>
+            </div>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- GYM LOCKER (SKINS & UPGRADES MODAL)                       -->
+        <!-- ========================================================= -->
+        <div id="modal-gym" class="hidden absolute inset-0 z-50 flex flex-col bg-slate-950/96 backdrop-blur-md p-5">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+                <div>
+                    <h3 class="text-xl font-black italic font-arcade text-white uppercase">GYM LOCKER</h3>
+                    <p class="text-[11px] text-slate-400">Customize Heavy Bag & Power Gloves</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-extrabold font-arcade">🪙 <span id="locker-coins">0</span></span>
+                    <button id="btn-close-gym" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 font-bold">✕</button>
+                </div>
+            </div>
+
+            <div id="gym-items-list" class="flex-1 overflow-y-auto modal-scroll py-4 space-y-3">
+                <!-- Populated dynamically via JS -->
+            </div>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- MOVE LIST / HOW TO PLAY MODAL                             -->
+        <!-- ========================================================= -->
+        <div id="modal-howto" class="hidden absolute inset-0 z-50 flex flex-col bg-slate-950/96 backdrop-blur-md p-5">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+                <h3 class="text-xl font-black italic font-arcade text-white uppercase">STRIKE GUIDE</h3>
+                <button id="btn-close-howto" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 font-bold">✕</button>
+            </div>
+            <div class="flex-1 overflow-y-auto modal-scroll py-4 space-y-3 text-xs text-slate-300">
+                <div class="p-3.5 rounded-2xl bg-slate-900 border border-slate-800">
+                    <h4 class="font-bold text-white uppercase mb-1">1. Match the Incoming Ring</h4>
+                    <p class="text-slate-400 leading-relaxed">Colored strike badges fall down the center lane toward the <span class="text-white font-semibold">Target Ring</span> on the heavy bag. Tap the matching strike pad right as the prompt enters the ring!</p>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-slate-900 border border-slate-800">
+                    <h4 class="font-bold text-cyan-400 uppercase mb-1">2. Watch for Counter-Swings (SLIP)</h4>
+                    <p class="text-slate-400 leading-relaxed">When the bag flashes cyan with a <span class="text-cyan-300 font-bold">SLIP / GUARD</span> prompt, tap SLIP to weave past the swinging bag and earn bonus counter-points.</p>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-slate-900 border border-slate-800">
+                    <h4 class="font-bold text-amber-400 uppercase mb-1">3. Overdrive Fury Mode</h4>
+                    <p class="text-slate-400 leading-relaxed">Perfect timing fills your Fury bar. At 100%, <span class="text-amber-300 font-bold">OVERDRIVE FURY</span> activates automatically—doubling all points and restoring Guard health on every hit!</p>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-slate-900 border border-slate-800">
+                    <h4 class="font-bold text-emerald-400 uppercase mb-1">4. Desktop Keyboard Shortcuts</h4>
+                    <p class="text-slate-400">Testing on PC? Use <span class="text-white font-mono">A</span> (Hook), <span class="text-white font-mono">S</span> (Slip), <span class="text-white font-mono">D</span> (Uppercut), <span class="text-white font-mono">J</span> (Jab), <span class="text-white font-mono">K</span> (Cross), <span class="text-white font-mono">L</span> (Roundhouse).</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- GOOGLE PLAY STORE PACKAGING & TWA/CAPACITOR GUIDE MODAL   -->
+        <!-- ========================================================= -->
+        <div id="modal-guide" class="hidden absolute inset-0 z-50 flex flex-col bg-slate-950/98 backdrop-blur-md p-5">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+                <div>
+                    <span class="text-[10px] font-bold uppercase tracking-widest text-emerald-400">ANDROID DEPLOYMENT</span>
+                    <h3 class="text-lg font-black italic font-arcade text-white uppercase">PLAY STORE PUBLISH GUIDE</h3>
+                </div>
+                <button id="btn-close-guide" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 font-bold">✕</button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto modal-scroll py-4 space-y-3.5 text-xs text-slate-300 leading-relaxed">
+                <p class="text-slate-400">
+                    <strong class="text-white">Heavy Bag Blitz</strong> is built as a zero-dependency, offline-ready single-file HTML5 game with safe-area insets and synthesized Web Audio. Follow these steps to generate a signed <code class="text-emerald-400">.aab</code> for Google Play Console:
+                </p>
+
+                <div class="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 space-y-1.5">
+                    <div class="font-bold text-emerald-400 uppercase">Option A: Capacitor (Offline Native APK/AAB)</div>
+                    <ol class="list-decimal list-inside space-y-1 text-slate-300">
+                        <li>Save this file as <code class="bg-slate-950 px-1.5 py-0.5 rounded text-amber-300">www/index.html</code> inside a new folder.</li>
+                        <li>Run <code class="bg-slate-950 px-1.5 py-0.5 rounded text-cyan-300">npm init -y && npm i @capacitor/core @capacitor/cli @capacitor/android</code></li>
+                        <li>Initialize: <code class="bg-slate-950 px-1.5 py-0.5 rounded text-cyan-300">npx cap init "Heavy Bag Blitz" com.yourstudio.heavybagblitz --web-dir www</code></li>
+                        <li>Add Android: <code class="bg-slate-950 px-1.5 py-0.5 rounded text-cyan-300">npx cap add android && npx cap open android</code></li>
+                        <li>In Android Studio, lock portrait orientation in <code class="text-white">AndroidManifest.xml</code> and click <strong>Build &gt; Generate Signed Bundle / APK (.aab)</strong>.</li>
+                    </ol>
+                </div>
+
+                <div class="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 space-y-1.5">
+                    <div class="font-bold text-sky-400 uppercase">Option B: Trusted Web Activity (PWABuilder)</div>
+                    <ol class="list-decimal list-inside space-y-1 text-slate-300">
+                        <li>Host this file over HTTPS (e.g., GitHub Pages, Vercel, or Netlify) alongside a <code class="text-white">manifest.json</code> and 512x512 icon.</li>
+                        <li>Paste your live URL into <strong>PWABuilder.com</strong> and select <strong>Package for Stores &gt; Google Play</strong>.</li>
+                        <li>Download your signed <code class="text-emerald-300">.aab</code> and <code class="text-amber-300">assetlinks.json</code> (place in <code class="text-white">/.well-known/assetlinks.json</code> to hide the browser URL bar).</li>
+                    </ol>
+                </div>
+
+                <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200">
+                    <strong>Play Console Checklist:</strong> Target API Level 34+, upload 2+ portrait phone screenshots, 512x512 app icon, 1024x500 feature graphic, and complete the IARC Content Rating questionnaire.
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * HEAVY BAG BLITZ - Complete Mobile-First Arcade Boxing Engine
+         * Zero external assets: Procedural Canvas Graphics + Web Audio Synthesizer
+         * ============================================================================
+         */
+
+        // --- 1. GAME CONFIGURATION & MOVE DEFINITIONS ---
+        const MOVES = {
+            JAB: {
+                id: 'JAB',
+                label: 'JAB',
+                short: 'JAB',
+                color: '#10b981',
+                glow: 'rgba(16, 185, 129, 0.55)',
+                bagForceX: 11,
+                bagForceY: -2,
+                basePoints: 100,
+                key: 'j'
+            },
+            CROSS: {
+                id: 'CROSS',
+                label: 'CROSS',
+                short: 'CRS',
+                color: '#f43f5e',
+                glow: 'rgba(244, 63, 94, 0.55)',
+                bagForceX: -15,
+                bagForceY: -3,
+                basePoints: 120,
+                key: 'k'
+            },
+            HOOK: {
+                id: 'HOOK',
+                label: 'HOOK',
+                short: 'HOK',
+                color: '#a855f7',
+                glow: 'rgba(168, 85, 247, 0.55)',
+                bagForceX: 22,
+                bagForceY: -4,
+                basePoints: 150,
+                key: 'a'
+            },
+            UPPERCUT: {
+                id: 'UPPERCUT',
+                label: 'UPPERCUT',
+                short: 'UPP',
+                color: '#f59e0b',
+                glow: 'rgba(245, 158, 11, 0.55)',
+                bagForceX: -8,
+                bagForceY: -18,
+                basePoints: 160,
+                key: 'd'
+            },
+            KICK: {
+                id: 'KICK',
+                label: 'ROUNDHOUSE',
+                short: 'KCK',
+                color: '#3b82f6',
+                glow: 'rgba(59, 130, 246, 0.55)',
+                bagForceX: -28,
+                bagForceY: -6,
+                basePoints: 180,
+                key: 'l'
+            },
+            GUARD: {
+                id: 'GUARD',
+                label: 'SLIP',
+                short: 'SLP',
+                color: '#06b6d4',
+                glow: 'rgba(6, 182, 212, 0.6)',
+                bagForceX: 4,
+                bagForceY: 0,
+                basePoints: 140,
+                key: 's'
+            }
+        };
+
+        const BAG_SKINS = [
+            {
+                id: 'classic',
+                name: 'Classic Oxblood Leather',
+                desc: 'Old-school gym heavy bag with reinforced stitching.',
+                cost: 0,
+                primary: '#991b1b',
+                secondary: '#450a0a',
+                stripe: '#f8fafc',
+                bonusText: 'Balanced Starter Gear'
+            },
+            {
+                id: 'cyber',
+                name: 'Neon Cyber Synth',
+                desc: 'Carbon-weave bag with reactive cyan & magenta LEDs.',
+                cost: 250,
+                primary: '#0f172a',
+                secondary: '#1e1b4b',
+                stripe: '#22d3ee',
+                bonusText: '+10% Fury Charge Speed'
+            },
+            {
+                id: 'gold',
+                name: 'Champion Title Gold',
+                desc: '24K metallic finish forged for undisputed heavyweights.',
+                cost: 600,
+                primary: '#d97706',
+                secondary: '#78350f',
+                stripe: '#fef08a',
+                bonusText: '+15% Coin Bonus'
+            },
+            {
+                id: 'dragon',
+                name: 'Inferno Dragon Scale',
+                desc: 'Scorched crimson armor built for relentless combos.',
+                cost: 1200,
+                primary: '#dc2626',
+                secondary: '#18181b',
+                stripe: '#fb923c',
+                bonusText: '+15% Base Strike Score'
+            }
+        ];
+
+        // --- 2. PERSISTENT SAVE DATA (LOCALSTORAGE) ---
+        const STORAGE_KEY = 'heavy_bag_blitz_save_v1';
+        let saveData = {
+            highScore: 0,
+            maxCombo: 0,
+            totalHits: 0,
+            coins: 150, // Starter gift so player can test Locker early
+            unlockedSkins: ['classic'],
+            equippedSkin: 'classic'
+        };
+
+        function loadSaveData() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    saveData = { ...saveData, ...parsed };
+                }
+            } catch (e) {
+                console.warn('Storage unavailable, using session memory.');
+            }
+            updateLobbyUI();
+        }
+
+        function persistSaveData() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+            } catch (e) {
+                // Ignore storage quota errors
+            }
+        }
+
+        // --- 3. WEB AUDIO API SYNTHESIZER (ZERO EXTERNAL FILES) ---
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) {
+                        this.ctx = new AudioCtx();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            }
+
+            // Synthesize heavy leather punch impact + sub-bass thump
+            playPunch(type = 'JAB', isPerfect = true) {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+
+                // 1. Sub-bass body thud
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type === 'KICK' || type === 'UPPERCUT' ? 'triangle' : 'sine';
+
+                const startFreq = type === 'KICK' ? 135 : (type === 'JAB' ? 165 : 145);
+                osc.frequency.setValueAtTime(startFreq, now);
+                osc.frequency.exponentialRampToValueAtTime(34, now + 0.16);
+
+                gain.gain.setValueAtTime(isPerfect ? 0.65 : 0.4, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.19);
+
+                // 2. Leather slap noise burst
+                const bufferSize = this.ctx.sampleRate * 0.08;
+                const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const output = noiseBuffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    output[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.3));
+                }
+
+                const whiteNoise = this.ctx.createBufferSource();
+                whiteNoise.buffer = noiseBuffer;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.value = type === 'GUARD' ? 1400 : 850;
+                filter.Q.value = 1.2;
+
+                const noiseGain = this.ctx.createGain();
+                noiseGain.gain.setValueAtTime(0.45, now);
+                noiseGain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+
+                whiteNoise.connect(filter);
+                filter.connect(noiseGain);
+                noiseGain.connect(this.ctx.destination);
+                whiteNoise.start(now);
+            }
+
+            // Synthesize whoosh for Slip / Guard dodge
+            playSlip() {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(320, now);
+                osc.frequency.exponentialRampToValueAtTime(640, now + 0.11);
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.13);
+            }
+
+            // Synthesize Miss / Guard Break buzzer
+            playMiss() {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(110, now);
+                osc.frequency.linearRampToValueAtTime(65, now + 0.22);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.25);
+            }
+
+            // Synthesize Boxing Ring Bell Ding (Round start / Overdrive)
+            playBell(pitch = 880) {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                [1, 2.02, 3.15].forEach((harmonic, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(pitch * harmonic, now);
+                    gain.gain.setValueAtTime(0.25 / (idx + 1), now);
+                    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.9);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.92);
+                });
+            }
+        }
+
+        const sfx = new SoundEngine();
+
+        // --- 4. GAME STATE & PHYSICS VARIABLES ---
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        const appShell = document.getElementById('app-shell');
+
+        let canvasWidth = 0;
+        let canvasHeight = 0;
+        let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        const state = {
+            status: 'MENU', // MENU, PLAYING, PAUSED, GAMEOVER
+            score: 0,
+            round: 1,
+            combo: 0,
+            sessionMaxCombo: 0,
+            hitsLanded: 0,
+            totalPrompts: 0,
+            hp: 100,
+            maxHp: 100,
+            fury: 0,
+            isOverdrive: false,
+            overdriveTimer: 0,
+            spawnTimer: 0,
+            spawnInterval: 1.05, // seconds between prompts
+            promptSpeed: 290, // pixels per second
+            prompts: [],
+            particles: [],
+            popups: [],
+            shockwaves: [],
+            screenShake: 0,
+            bagFlash: 0,
+            bagFlashColor: '#ffffff',
+            // Heavy Bag Spring Pendulum Physics
+            bag: {
+                angle: 0,
+                angularVel: 0,
+                squashX: 1,
+                squashY: 1,
+                offsetY: 0,
+                velY: 0
+            },
+            lastTimestamp: 0
+        };
+
+        // --- 5. RESPONSIVE CANVAS SIZING ---
+        function resizeCanvas() {
+            const wrapper = document.getElementById('canvas-wrapper');
+            const rect = wrapper.getBoundingClientRect();
+            canvasWidth = rect.width;
+            canvasHeight = rect.height;
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+            canvas.width = canvasWidth * dpr;
+            canvas.height = canvasHeight * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // --- 6. CORE GAMEPLAY LOOP & SPAWNER ---
+        function startNewGame() {
+            sfx.init();
+            sfx.playBell(880);
+            triggerHaptic(40);
+
+            state.status = 'PLAYING';
+            state.score = 0;
+            state.round = 1;
+            state.combo = 0;
+            state.sessionMaxCombo = 0;
+            state.hitsLanded = 0;
+            state.totalPrompts = 0;
+            state.hp = 100;
+            state.fury = 0;
+            state.isOverdrive = false;
+            state.overdriveTimer = 0;
+            state.spawnTimer = 0.35;
+            state.spawnInterval = 1.02;
+            state.promptSpeed = Math.max(260, canvasHeight * 0.56);
+            state.prompts = [];
+            state.particles = [];
+            state.popups = [];
+            state.shockwaves = [];
+            state.screenShake = 0;
+            state.bag = { angle: 0, angularVel: 0, squashX: 1, squashY: 1, offsetY: 0, velY: 0 };
+
+            // Hide overlays
+            document.getElementById('screen-start').classList.add('hidden');
+            document.getElementById('screen-pause').classList.add('hidden');
+            document.getElementById('screen-gameover').classList.add('hidden');
+            appShell.classList.remove('overdrive-active');
+            document.getElementById('overdrive-banner').classList.add('hidden');
+
+            updateHUD();
+        }
+
+        function spawnPrompt() {
+            // Available move pool expands slightly as rounds progress
+            let pool = ['JAB', 'CROSS', 'HOOK', 'UPPERCUT'];
+            if (state.round >= 2) pool.push('KICK', 'GUARD');
+            else if (Math.random() < 0.25) pool.push('GUARD');
+
+            // Avoid repeating the exact same move 3 times in a row
+            let chosenId = pool[Math.floor(Math.random() * pool.length)];
+            if (state.prompts.length >= 2) {
+                const last1 = state.prompts[state.prompts.length - 1].moveId;
+                const last2 = state.prompts[state.prompts.length - 2].moveId;
+                if (last1 === chosenId && last2 === chosenId) {
+                    const alt = pool.filter(m => m !== chosenId);
+                    chosenId = alt[Math.floor(Math.random() * alt.length)];
+                }
+            }
+
+            const move = MOVES[chosenId];
+            state.totalPrompts++;
+
+            state.prompts.push({
+                moveId: move.id,
+                y: -36,
+                radius: 28,
+                hit: false,
+                missed: false,
+                pulse: 0
+            });
+        }
+
+        function getTargetZoneY() {
+            // Positioned on the lower torso of the heavy bag
+            return canvasHeight * 0.68;
+        }
+
+        // Handle Player Strike Input (Tap or Keyboard)
+        function handlePlayerMove(moveId) {
+            if (state.status !== 'PLAYING') return;
+            sfx.init();
+
+            const targetY = getTargetZoneY();
+            const hitWindowPerfect = 46;
+            const hitWindowGood = 88;
+
+            // Find lowest active prompt in lane
+            let candidate = null;
+            let minDist = Infinity;
+
+            for (let i = 0; i < state.prompts.length; i++) {
+                const p = state.prompts[i];
+                if (p.hit || p.missed) continue;
+                const dist = Math.abs(p.y - targetY);
+                if (dist < minDist) {
+                    minDist = dist;
+                    candidate = p;
+                }
+            }
+
+            const moveInfo = MOVES[moveId];
+
+            // Visual glove/bag twitch even on whiff
+            if (!candidate || minDist > hitWindowGood) {
+                // Whiff penalty
+                sfx.playMiss();
+                triggerHaptic(25);
+                state.combo = 0;
+                state.hp = Math.max(0, state.hp - 6);
+                addPopup(canvasWidth * 0.5, targetY - 45, 'WHIFF!', '#94a3b8', 16);
+                updateHUD();
+                checkGameOver();
+                return;
+            }
+
+            // Wrong strike button pressed
+            if (candidate.moveId !== moveId) {
+                candidate.missed = true;
+                sfx.playMiss();
+                triggerHaptic(45);
+                state.combo = 0;
+                state.hp = Math.max(0, state.hp - 12);
+                state.screenShake = 10;
+                addPopup(canvasWidth * 0.5, targetY - 35, `NEED ${MOVES[candidate.moveId].label}!`, '#f43f5e', 18);
+                updateHUD();
+                checkGameOver();
+                return;
+            }
+
+            // SUCCESSFUL HIT!
+            candidate.hit = true;
+            const isPerfect = minDist <= hitWindowPerfect;
+            state.combo++;
+            state.hitsLanded++;
+            saveData.totalHits++;
+            if (state.combo > state.sessionMaxCombo) state.sessionMaxCombo = state.combo;
+            if (state.combo > saveData.maxCombo) saveData.maxCombo = state.combo;
+
+            // Sound & Haptic Feedback
+            if (moveId === 'GUARD') {
+                sfx.playSlip();
+            } else {
+                sfx.playPunch(moveId, isPerfect);
+            }
+            triggerHaptic(isPerfect ? 32 : 18);
+
+            // Calculate Multiplier & Skin Perks
+            const equipped = BAG_SKINS.find(s => s.id === saveData.equippedSkin) || BAG_SKINS[0];
+            const comboMult = 1 + Math.min(2.5, Math.floor(state.combo / 5) * 0.25);
+            const overdriveMult = state.isOverdrive ? 2 : 1;
+            const skinScoreMult = equipped.id === 'dragon' ? 1.15 : 1.0;
+            const timingMult = isPerfect ? 1.25 : 1.0;
+
+            const pointsEarned = Math.round(moveInfo.basePoints * comboMult * overdriveMult * skinScoreMult * timingMult);
+            state.score += pointsEarned;
+
+            // Fury Meter & Overdrive Trigger
+            if (!state.isOverdrive) {
+                const furyGain = (isPerfect ? 11 : 6) * (equipped.id === 'cyber' ? 1.1 : 1.0);
+                state.fury = Math.min(100, state.fury + furyGain);
+                if (state.fury >= 100) {
+                    activateOverdrive();
+                }
+            } else {
+                // Heal guard slightly while in Overdrive Fury
+                state.hp = Math.min(state.maxHp, state.hp + 2.5);
+            }
+
+            // Apply Physical Impulse to Heavy Bag
+            const powerScale = isPerfect ? 1.2 : 0.85;
+            state.bag.angularVel += (moveInfo.bagForceX * 0.018) * powerScale;
+            state.bag.velY += moveInfo.bagForceY * 3.5 * powerScale;
+            state.bag.squashX = moveId === 'UPPERCUT' ? 1.22 : 0.82;
+            state.bag.squashY = moveId === 'UPPERCUT' ? 0.80 : 1.14;
+
+            state.bagFlash = 1.0;
+            state.bagFlashColor = moveInfo.color;
+            state.screenShake = isPerfect ? 11 : 6;
+
+            // Spawn Particles, Shockwave & Floating Score Popup
+            spawnHitParticles(canvasWidth * 0.5, targetY, moveInfo.color, isPerfect ? 22 : 12);
+            state.shockwaves.push({
+                x: canvasWidth * 0.5,
+                y: targetY,
+                radius: 24,
+                maxRadius: isPerfect ? 115 : 80,
+                color: moveInfo.color,
+                alpha: 0.9
+            });
+
+            const ratingText = isPerfect ? 'PERFECT!' : 'GOOD';
+            addPopup(
+                canvasWidth * 0.5 + (Math.random() * 40 - 20),
+                targetY - 30,
+                `${ratingText} +${pointsEarned}`,
+                isPerfect ? '#fde047' : '#ffffff',
+                isPerfect ? 20 : 16
+            );
+
+            // Round Progression every 18 hits
+            const nextRound = 1 + Math.floor(state.hitsLanded / 18);
+            if (nextRound > state.round) {
+                state.round = nextRound;
+                sfx.playBell(1046);
+                state.hp = Math.min(state.maxHp, state.hp + 15);
+                state.spawnInterval = Math.max(0.46, 1.02 - (state.round - 1) * 0.085);
+                state.promptSpeed = Math.min(canvasHeight * 1.15, (canvasHeight * 0.56) + (state.round - 1) * 32);
+                addPopup(canvasWidth * 0.5, canvasHeight * 0.35, `ROUND ${state.round}!`, '#38bdf8', 28);
+            }
+
+            updateHUD();
+        }
+
+        function activateOverdrive() {
+            state.isOverdrive = true;
+            state.overdriveTimer = 7.5; // 7.5 seconds of fury
+            sfx.playBell(1174);
+            triggerHaptic([40, 30, 60]);
+            appShell.classList.add('overdrive-active');
+            document.getElementById('overdrive-banner').classList.remove('hidden');
+            spawnHitParticles(canvasWidth * 0.5, getTargetZoneY(), '#f59e0b', 35);
+        }
+
+        function endOverdrive() {
+            state.isOverdrive = false;
+            state.fury = 0;
+            appShell.classList.remove('overdrive-active');
+            document.getElementById('overdrive-banner').classList.add('hidden');
+        }
+
+        function checkGameOver() {
+            if (state.hp <= 0 && state.status === 'PLAYING') {
+                state.status = 'GAMEOVER';
+                endOverdrive();
+                sfx.playBell(523);
+                triggerHaptic([80, 50, 120]);
+
+                // Calculate Coins Earned
+                const equipped = BAG_SKINS.find(s => s.id === saveData.equippedSkin) || BAG_SKINS[0];
+                const coinMult = equipped.id === 'gold' ? 1.15 : 1.0;
+                const earnedCoins = Math.max(10, Math.round((state.score / 85) * coinMult));
+                saveData.coins += earnedCoins;
+
+                const isNewRecord = state.score > saveData.highScore;
+                if (isNewRecord) {
+                    saveData.highScore = state.score;
+                }
+                persistSaveData();
+
+                // Populate Game Over Modal
+                document.getElementById('new-record-badge').classList.toggle('hidden', !isNewRecord);
+                document.getElementById('end-score').textContent = state.score.toLocaleString();
+                document.getElementById('end-combo').textContent = state.sessionMaxCombo;
+                document.getElementById('end-round').textContent = state.round;
+                const acc = state.totalPrompts > 0 ? Math.round((state.hitsLanded / state.totalPrompts) * 100) : 0;
+                document.getElementById('end-accuracy').textContent = `${acc}%`;
+                document.getElementById('end-coins').textContent = `+${earnedCoins} 🪙`;
+
+                document.getElementById('screen-gameover').classList.remove('hidden');
+                updateLobbyUI();
+            }
+        }
+
+        // --- 7. PARTICLE & POPUP HELPERS ---
+        function spawnHitParticles(x, y, color, count) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 90 + Math.random() * 260;
+                state.particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 40,
+                    size: 3 + Math.random() * 4.5,
+                    color: i % 3 === 0 ? '#ffffff' : color,
+                    life: 1.0,
+                    decay: 1.8 + Math.random() * 1.4
+                });
+            }
+        }
+
+        function addPopup(x, y, text, color, size = 18) {
+            state.popups.push({
+                x,
+                y,
+                text,
+                color,
+                size,
+                life: 1.0
+            });
+        }
+
+        function triggerHaptic(pattern) {
+            if (navigator.vibrate) {
+                try { navigator.vibrate(pattern); } catch (e) {}
+            }
+        }
+
+        // --- 8. UPDATE & RENDER PIPELINE ---
+        function update(dt) {
+            // Update Heavy Bag Spring-Damped Pendulum Physics (runs even in menu for idle sway)
+            const springK = 28.0;
+            const damping = 5.2;
+            const angularAcc = -springK * state.bag.angle - damping * state.bag.angularVel;
+            state.bag.angularVel += angularAcc * dt;
+            state.bag.angle += state.bag.angularVel * dt;
+
+            // Vertical bounce recovery (Uppercut)
+            const vertAcc = -140 * state.bag.offsetY - 12 * state.bag.velY;
+            state.bag.velY += vertAcc * dt;
+            state.bag.offsetY += state.bag.velY * dt;
+
+            // Squash & stretch recovery
+            state.bag.squashX += (1 - state.bag.squashX) * Math.min(1, dt * 14);
+            state.bag.squashY += (1 - state.bag.squashY) * Math.min(1, dt * 14);
+
+            if (state.bagFlash > 0) state.bagFlash = Math.max(0, state.bagFlash - dt * 4.5);
+            if (state.screenShake > 0) state.screenShake = Math.max(0, state.screenShake - dt * 38);
+
+            // Update Particles
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const pt = state.particles[i];
+                pt.x += pt.vx * dt;
+                pt.y += pt.vy * dt;
+                pt.vy += 480 * dt; // gravity
+                pt.life -= pt.decay * dt;
+                if (pt.life <= 0) state.particles.splice(i, 1);
+            }
+
+            // Update Shockwaves
+            for (let i = state.shockwaves.length - 1; i >= 0; i--) {
+                const sw = state.shockwaves[i];
+                sw.radius += (sw.maxRadius - sw.radius) * Math.min(1, dt * 11);
+                sw.alpha -= dt * 2.4;
+                if (sw.alpha <= 0) state.shockwaves.splice(i, 1);
+            }
+
+            // Update Popups
+            for (let i = state.popups.length - 1; i >= 0; i--) {
+                const pop = state.popups[i];
+                pop.y -= 52 * dt;
+                pop.life -= dt * 1.45;
+                if (pop.life <= 0) state.popups.splice(i, 1);
+            }
+
+            if (state.status !== 'PLAYING') return;
+
+            // Overdrive Countdown
+            if (state.isOverdrive) {
+                state.overdriveTimer -= dt;
+                state.fury = Math.max(0, (state.overdriveTimer / 7.5) * 100);
+                if (state.overdriveTimer <= 0) {
+                    endOverdrive();
+                }
+                updateHUD();
+            }
+
+            // Prompt Spawner
+            state.spawnTimer -= dt;
+            if (state.spawnTimer <= 0) {
+                spawnPrompt();
+                state.spawnTimer = state.spawnInterval;
+            }
+
+            // Move Incoming Strike Prompts
+            const targetY = getTargetZoneY();
+            for (let i = state.prompts.length - 1; i >= 0; i--) {
+                const p = state.prompts[i];
+                p.y += state.promptSpeed * dt;
+                p.pulse += dt * 8;
+
+                // Check if prompt passed the target window without being hit
+                if (!p.hit && !p.missed && p.y > targetY + 75) {
+                    p.missed = true;
+                    state.combo = 0;
+                    state.hp = Math.max(0, state.hp - 14);
+                    state.screenShake = 9;
+                    sfx.playMiss();
+                    triggerHaptic(40);
+                    addPopup(canvasWidth * 0.5, targetY + 25, 'MISSED!', '#f43f5e', 17);
+                    updateHUD();
+                    checkGameOver();
+                }
+
+                // Cleanup offscreen prompts
+                if (p.hit || p.y > canvasHeight + 60) {
+                    state.prompts.splice(i, 1);
+                }
+            }
+        }
+
+        function render() {
+            ctx.save();
+
+            // Apply Screen Shake
+            if (state.screenShake > 0) {
+                const sx = (Math.random() - 0.5) * state.screenShake;
+                const sy = (Math.random() - 0.5) * state.screenShake;
+                ctx.translate(sx, sy);
+            }
+
+            // 1. Arena Background & Spotlight Gradient
+            const bgGrad = ctx.createRadialGradient(
+                canvasWidth * 0.5, canvasHeight * 0.38, 20,
+                canvasWidth * 0.5, canvasHeight * 0.5, canvasHeight * 0.85
+            );
+            if (state.isOverdrive) {
+                bgGrad.addColorStop(0, '#3b151e');
+                bgGrad.addColorStop(0.55, '#140c18');
+                bgGrad.addColorStop(1, '#090b10');
+            } else {
+                bgGrad.addColorStop(0, '#172033');
+                bgGrad.addColorStop(0.6, '#0d111a');
+                bgGrad.addColorStop(1, '#090b10');
+            }
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+
+            // Subtle Gym Grid / Ropes in Background
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.06)';
+            ctx.lineWidth = 2;
+            for (let r = 1; r <= 3; r++) {
+                const ry = canvasHeight * (0.28 + r * 0.16);
+                ctx.beginPath();
+                ctx.moveTo(0, ry);
+                ctx.lineTo(canvasWidth, ry);
+                ctx.stroke();
+            }
+
+            // Rhythm Lane Guide Track
+            const centerX = canvasWidth * 0.5;
+            const targetY = getTargetZoneY();
+
+            const laneGrad = ctx.createLinearGradient(0, 0, 0, targetY + 40);
+            laneGrad.addColorStop(0, 'rgba(255,255,255,0.0)');
+            laneGrad.addColorStop(0.7, 'rgba(255,255,255,0.04)');
+            laneGrad.addColorStop(1, 'rgba(255,255,255,0.08)');
+            ctx.fillStyle = laneGrad;
+            ctx.fillRect(centerX - 38, 0, 76, targetY + 40);
+
+            // 2. Render Suspended Heavy Punching Bag
+            drawHeavyBag(centerX);
+
+            // 3. Render Target Impact Ring
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(centerX, targetY, 34, 0, Math.PI * 2);
+            ctx.strokeStyle = state.isOverdrive ? 'rgba(251, 191, 36, 0.85)' : 'rgba(248, 250, 252, 0.45)';
+            ctx.lineWidth = 3.5;
+            ctx.setLineDash([8, 6]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Inner glowing bullseye
+            ctx.beginPath();
+            ctx.arc(centerX, targetY, 26, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            ctx.restore();
+
+            // 4. Render Shockwaves
+            state.shockwaves.forEach(sw => {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+                ctx.strokeStyle = sw.color;
+                ctx.globalAlpha = Math.max(0, sw.alpha);
+                ctx.lineWidth = 4;
+                ctx.stroke();
+                ctx.restore();
+            });
+
+            // 5. Render Incoming Strike Prompts
+            state.prompts.forEach(p => {
+                if (p.hit) return;
+                const move = MOVES[p.moveId];
+                ctx.save();
+                ctx.globalAlpha = p.missed ? 0.35 : 1.0;
+
+                // Outer Glow
+                ctx.shadowColor = move.color;
+                ctx.shadowBlur = 16;
+
+                // Prompt Pill / Circle
+                const r = p.radius + Math.sin(p.pulse) * 1.5;
+                ctx.beginPath();
+                ctx.arc(centerX, p.y, r, 0, Math.PI * 2);
+                ctx.fillStyle = move.color;
+                ctx.fill();
+
+                // Glossy Inner Rim
+                ctx.shadowBlur = 0;
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = '#ffffff';
+                ctx.stroke();
+
+                // Move Label Text
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '800 11px "Chakra Petch", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(move.label, centerX, p.y + 1);
+                ctx.restore();
+            });
+
+            // 6. Render Hit Sparks & Particles
+            state.particles.forEach(pt => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, pt.life);
+                ctx.fillStyle = pt.color;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // 7. Render Floating Popups
+            state.popups.forEach(pop => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, pop.life);
+                ctx.font = `900 italic ${pop.size}px "Chakra Petch", sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#090b10';
+                ctx.fillText(pop.text, pop.x + 2, pop.y + 2);
+                ctx.fillStyle = pop.color;
+                ctx.fillText(pop.text, pop.x, pop.y);
+                ctx.restore();
+            });
+
+            ctx.restore();
+        }
+
+        function drawHeavyBag(anchorX) {
+            const skin = BAG_SKINS.find(s => s.id === saveData.equippedSkin) || BAG_SKINS[0];
+            const anchorY = -10;
+            const chainLen = canvasHeight * 0.16;
+            const bagWidth = Math.min(126, canvasWidth * 0.33);
+            const bagHeight = Math.min(250, canvasHeight * 0.50);
+
+            ctx.save();
+            ctx.translate(anchorX, anchorY);
+            ctx.rotate(state.bag.angle);
+
+            // Ceiling Mount Swivel
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(-14, 0, 28, 18);
+
+            // Steel Hanging Chains
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(-8, 16);
+            ctx.lineTo(-bagWidth * 0.32, chainLen);
+            ctx.moveTo(8, 16);
+            ctx.lineTo(bagWidth * 0.32, chainLen);
+            ctx.moveTo(0, 16);
+            ctx.lineTo(0, chainLen);
+            ctx.stroke();
+
+            // Bag Body Transform (with Uppercut offset & impact squash)
+            ctx.translate(0, chainLen + state.bag.offsetY);
+            ctx.scale(state.bag.squashX, state.bag.squashY);
+
+            // Bag Shadow & Gradient
+            const bagGrad = ctx.createLinearGradient(-bagWidth * 0.5, 0, bagWidth * 0.5, 0);
+            bagGrad.addColorStop(0, skin.secondary);
+            bagGrad.addColorStop(0.35, skin.primary);
+            bagGrad.addColorStop(0.75, skin.secondary);
+            bagGrad.addColorStop(1, '#090b10');
+
+            // Rounded Cylinder Heavy Bag
+            const x = -bagWidth * 0.5;
+            const y = 0;
+            const r = 26;
+
+            ctx.beginPath();
+            ctx.roundRect(x, y, bagWidth, bagHeight, r);
+            ctx.fillStyle = bagGrad;
+            ctx.fill();
+
+            // Impact Flash Overlay
+            if (state.bagFlash > 0) {
+                ctx.fillStyle = state.bagFlashColor;
+                ctx.globalAlpha = state.bagFlash * 0.45;
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            }
+
+            // Bag Outline
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+            ctx.stroke();
+
+            // Decorative Gym Stripes & Brand Emblem
+            ctx.fillStyle = skin.stripe;
+            ctx.globalAlpha = 0.85;
+            ctx.fillRect(x + 4, bagHeight * 0.16, bagWidth - 8, 8);
+            ctx.fillRect(x + 4, bagHeight * 0.80, bagWidth - 8, 8);
+
+            // Center Brand Text on Bag
+            ctx.fillStyle = 'rgba(255,255,255,0.22)';
+            ctx.font = '900 13px "Chakra Petch", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('BLITZ', 0, bagHeight * 0.32);
+
+            ctx.restore();
+        }
+
+        function gameLoop(timestamp) {
+            if (!state.lastTimestamp) state.lastTimestamp = timestamp;
+            const dt = Math.min(0.05, (timestamp - state.lastTimestamp) / 1000);
+            state.lastTimestamp = timestamp;
+
+            update(dt);
+            render();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // --- 9. UI & HUD SYNCHRONIZATION ---
+        function updateHUD() {
+            document.getElementById('hud-score').textContent = state.score.toLocaleString();
+            document.getElementById('round-badge').textContent = `RND ${state.round}`;
+
+            const comboMult = (1 + Math.min(2.5, Math.floor(state.combo / 5) * 0.25)) * (state.isOverdrive ? 2 : 1);
+            document.getElementById('multiplier-badge').textContent = `${comboMult.toFixed(1)}x`;
+
+            // HP Bar
+            const hpPct = Math.max(0, Math.min(100, (state.hp / state.maxHp) * 100));
+            const hpBar = document.getElementById('hp-bar');
+            hpBar.style.width = `${hpPct}%`;
+            if (hpPct < 30) {
+                hpBar.className = 'h-full bg-gradient-to-r from-rose-600 to-red-500 rounded-full transition-all duration-150';
+            } else if (hpPct < 60) {
+                hpBar.className = 'h-full bg-gradient-to-r from-amber-500 to-yellow-400 rounded-full transition-all duration-150';
+            } else {
+                hpBar.className = 'h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-150';
+            }
+
+            // Fury Bar
+            document.getElementById('fury-bar').style.width = `${state.fury}%`;
+            document.getElementById('overdrive-label').textContent = state.isOverdrive ? 'FURY MAX!' : `FURY ${Math.round(state.fury)}%`;
+
+            // Combo Counter Overlay
+            const comboOverlay = document.getElementById('combo-overlay');
+            if (state.combo >= 2) {
+                comboOverlay.style.opacity = '1';
+                document.getElementById('combo-count').textContent = state.combo;
+            } else {
+                comboOverlay.style.opacity = '0';
+            }
+        }
+
+        function updateLobbyUI() {
+            document.getElementById('menu-coins').textContent = saveData.coins.toLocaleString();
+            document.getElementById('locker-coins').textContent = saveData.coins.toLocaleString();
+            document.getElementById('stat-highscore').textContent = saveData.highScore.toLocaleString();
+            document.getElementById('stat-maxcombo').textContent = saveData.maxCombo;
+            document.getElementById('stat-totalhits').textContent = saveData.totalHits.toLocaleString();
+        }
+
+        function renderGymLocker() {
+            const list = document.getElementById('gym-items-list');
+            list.innerHTML = '';
+
+            BAG_SKINS.forEach(skin => {
+                const isUnlocked = saveData.unlockedSkins.includes(skin.id);
+                const isEquipped = saveData.equippedSkin === skin.id;
+                const canAfford = saveData.coins >= skin.cost;
+
+                const card = document.createElement('div');
+                card.className = `p-3.5 rounded-2xl border flex items-center justify-between gap-3 ${
+                    isEquipped ? 'bg-slate-900 border-amber-400/70' : 'bg-slate-900/70 border-slate-800'
+                }`;
+
+                card.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="w-11 h-14 rounded-xl border border-white/20 flex-shrink-0 shadow-inner" style="background: linear-gradient(135deg, ${skin.primary}, ${skin.secondary});"></div>
+                        <div>
+                            <div class="flex items-center gap-1.5">
+                                <h4 class="font-bold text-sm text-white">${skin.name}</h4>
+                            </div>
+                            <p class="text-[11px] text-slate-400 mt-0.5">${skin.desc}</p>
+                            <span class="inline-block mt-1 text-[10px] font-bold text-emerald-400">${skin.bonusText}</span>
+                        </div>
+                    </div>
+                    <div class="flex-shrink-0">
+                        ${
+                            isEquipped
+                                ? `<span class="px-3 py-1.5 rounded-xl bg-amber-500/20 text-amber-300 text-[11px] font-extrabold uppercase">Equipped</span>`
+                                : isUnlocked
+                                ? `<button data-equip="${skin.id}" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold uppercase">Equip</button>`
+                                : `<button data-buy="${skin.id}" ${!canAfford ? 'disabled' : ''} class="px-3 py-2 rounded-xl ${
+                                      canAfford ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-500 opacity-60'
+                                  } text-xs font-extrabold">🪙 ${skin.cost}</button>`
+                        }
+                    </div>
+                `;
+                list.appendChild(card);
+            });
+
+            // Attach equip/buy listeners
+            list.querySelectorAll('[data-equip]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    saveData.equippedSkin = btn.getAttribute('data-equip');
+                    persistSaveData();
+                    sfx.playBell(987);
+                    renderGymLocker();
+                });
+            });
+
+            list.querySelectorAll('[data-buy]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const id = btn.getAttribute('data-buy');
+                    const skin = BAG_SKINS.find(s => s.id === id);
+                    if (skin && saveData.coins >= skin.cost) {
+                        saveData.coins -= skin.cost;
+                        saveData.unlockedSkins.push(skin.id);
+                        saveData.equippedSkin = skin.id;
+                        persistSaveData();
+                        sfx.playBell(1174);
+                        updateLobbyUI();
+                        renderGymLocker();
+                    }
+                });
+            });
+        }
+
+        // --- 10. EVENT LISTENERS (TOUCH, MOUSE & KEYBOARD) ---
+        document.querySelectorAll('.strike-pad').forEach(pad => {
+            const moveId = pad.getAttribute('data-move');
+
+            // Pointerdown fires immediately with zero 300ms mobile delay
+            pad.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                pad.classList.add('pressed');
+                handlePlayerMove(moveId);
+            });
+
+            const release = () => pad.classList.remove('pressed');
+            pad.addEventListener('pointerup', release);
+            pad.addEventListener('pointerleave', release);
+            pad.addEventListener('pointercancel', release);
+        });
+
+        // Keyboard Support for Desktop Testing
+        window.addEventListener('keydown', (e) => {
+            if (e.repeat) return;
+            const key = e.key.toLowerCase();
+            if (key === 'escape' || key === 'p') {
+                if (state.status === 'PLAYING') {
+                    state.status = 'PAUSED';
+                    document.getElementById('screen-pause').classList.remove('hidden');
+                } else if (state.status === 'PAUSED') {
+                    state.status = 'PLAYING';
+                    document.getElementById('screen-pause').classList.add('hidden');
+                }
+                return;
+            }
+
+            const matchedMove = Object.values(MOVES).find(m => m.key === key);
+            if (matchedMove) {
+                const pad = document.querySelector(`.strike-pad[data-move="${matchedMove.id}"]`);
+                if (pad) {
+                    pad.classList.add('pressed');
+                    setTimeout(() => pad.classList.remove('pressed'), 110);
+                }
+                handlePlayerMove(matchedMove.id);
+            }
+        });
+
+        // Navigation & Modal Buttons
+        document.getElementById('btn-start-game').addEventListener('click', startNewGame);
+        document.getElementById('btn-play-again').addEventListener('click', startNewGame);
+        document.getElementById('btn-restart-pause').addEventListener('click', startNewGame);
+
+        document.getElementById('btn-pause').addEventListener('click', () => {
+            if (state.status === 'PLAYING') {
+                state.status = 'PAUSED';
+                document.getElementById('screen-pause').classList.remove('hidden');
+            }
+        });
+
+        document.getElementById('btn-resume').addEventListener('click', () => {
+            if (state.status === 'PAUSED') {
+                state.status = 'PLAYING';
+                document.getElementById('screen-pause').classList.add('hidden');
+            }
+        });
+
+        document.getElementById('btn-quit-menu').addEventListener('click', () => {
+            state.status = 'MENU';
+            endOverdrive();
+            document.getElementById('screen-pause').classList.add('hidden');
+            document.getElementById('screen-start').classList.remove('hidden');
+            updateLobbyUI();
+        });
+
+        document.getElementById('btn-gameover-home').addEventListener('click', () => {
+            state.status = 'MENU';
+            document.getElementById('screen-gameover').classList.add('hidden');
+            document.getElementById('screen-start').classList.remove('hidden');
+            updateLobbyUI();
+        });
+
+        document.getElementById('btn-mute').addEventListener('click', () => {
+            const isMuted = sfx.toggleMute();
+            document.getElementById('icon-sound-on').classList.toggle('hidden', isMuted);
+            document.getElementById('icon-sound-off').classList.toggle('hidden', !isMuted);
+        });
+
+        // Gym Locker Modal
+        document.getElementById('btn-open-gym').addEventListener('click', () => {
+            renderGymLocker();
+            document.getElementById('modal-gym').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-gym').addEventListener('click', () => {
+            document.getElementById('modal-gym').classList.add('hidden');
+        });
+
+        // Move List Modal
+        document.getElementById('btn-open-howto').addEventListener('click', () => {
+            document.getElementById('modal-howto').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-howto').addEventListener('click', () => {
+            document.getElementById('modal-howto').classList.add('hidden');
+        });
+
+        // Play Store Packaging Guide Modal
+        document.getElementById('btn-open-guide').addEventListener('click', () => {
+            document.getElementById('modal-guide').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-guide').addEventListener('click', () => {
+            document.getElementById('modal-guide').classList.add('hidden');
+        });
+
+        // --- 11. INITIALIZATION ON WINDOW LOAD ---
+        window.onload = function () {
+            loadSaveData();
+            resizeCanvas();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
